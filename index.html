@@ -1,0 +1,1553 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>薪資管理系統 · Payroll · PocketBase</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,500;9..144,600;9..144,700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+TC:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/pocketbase@0.21.4/dist/pocketbase.umd.js"></script>
+<style>
+:root {
+  --bg: #f4f1ea;
+  --bg-card: #fbf9f3;
+  --ink: #1a1a1a;
+  --ink-soft: #4a4a4a;
+  --ink-faint: #8a8a87;
+  --line: #d8d2c4;
+  --line-soft: #e8e3d6;
+  --accent: #b8341a;
+  --accent-soft: #f0d8d0;
+  --gold: #a08540;
+  --green: #4a6b3d;
+  --shadow: 0 1px 0 rgba(0,0,0,0.04), 0 8px 24px rgba(40,30,20,0.06);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Noto Sans TC', sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  line-height: 1.6;
+  min-height: 100vh;
+  background-image:
+    radial-gradient(ellipse at top right, rgba(184, 52, 26, 0.04), transparent 50%),
+    radial-gradient(ellipse at bottom left, rgba(160, 133, 64, 0.04), transparent 50%);
+}
+
+/* Header */
+.header {
+  border-bottom: 1px solid var(--line);
+  padding: 1.5rem 2rem;
+  background: var(--bg-card);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+.header-title {
+  font-family: 'Fraunces', serif;
+  font-weight: 500;
+  font-size: 1.75rem;
+  letter-spacing: -0.02em;
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+.header-title .ch { font-weight: 600; }
+.header-title .en {
+  font-style: italic;
+  font-weight: 300;
+  color: var(--ink-faint);
+  font-size: 1rem;
+}
+
+/* User bar */
+.user-bar { display:flex; align-items:center; gap:0.75rem; font-family:'JetBrains Mono', monospace; font-size:0.8rem; }
+.role-tag { padding:0.2rem 0.55rem; border-radius:2px; font-size:0.7rem; font-weight:600; letter-spacing:0.08em; text-transform:uppercase; color:white; }
+.role-tag.admin { background: var(--accent); }
+.role-tag.hr { background: var(--gold); }
+.role-tag.employee { background: var(--green); }
+.uname { color: var(--ink); font-weight:500; }
+.logout { background:none; border:1px solid var(--line); color:var(--ink-soft); padding:0.35rem 0.75rem; border-radius:3px; cursor:pointer; font-family:inherit; font-size:0.78rem; transition:all 0.15s; }
+.logout:hover { background: var(--ink); color: var(--bg-card); border-color: var(--ink); }
+
+/* Tabs */
+.tabs {
+  display: flex;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-card);
+  padding: 0 2rem;
+  overflow-x: auto;
+}
+.tab {
+  padding: 1rem 1.5rem;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.95rem;
+  color: var(--ink-soft);
+  font-weight: 400;
+  transition: all 0.2s;
+  white-space: nowrap;
+  letter-spacing: 0.02em;
+}
+.tab:hover { color: var(--ink); }
+.tab.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 500; }
+.tab .num { font-family: 'Fraunces', serif; font-style: italic; margin-right: 0.4rem; color: var(--ink-faint); font-weight: 400; }
+.tab.active .num { color: var(--accent); }
+
+/* Layout */
+.main { padding: 2rem; max-width: 1400px; margin: 0 auto; }
+.section { display: none; animation: fadeIn 0.3s ease-out; }
+.section.active { display: block; }
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  margin-bottom: 2rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+.section-title {
+  font-family: 'Fraunces', serif;
+  font-size: 2rem;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+}
+.section-title em { font-style: italic; font-weight: 300; color: var(--accent); }
+.section-desc { font-size: 0.875rem; color: var(--ink-faint); margin-top: 0.25rem; }
+
+/* Card */
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 1.75rem;
+  margin-bottom: 1.5rem;
+  box-shadow: var(--shadow);
+}
+.card-title {
+  font-family: 'Fraunces', serif;
+  font-size: 1.25rem;
+  font-weight: 500;
+  margin-bottom: 1.25rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.card-title::before {
+  content: '';
+  display: inline-block;
+  width: 4px;
+  height: 1.25rem;
+  background: var(--accent);
+}
+
+/* Forms */
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1.25rem;
+}
+.field { display: flex; flex-direction: column; gap: 0.4rem; }
+.field label {
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  font-family: 'JetBrains Mono', monospace;
+}
+.field input, .field select {
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  font-family: inherit;
+  font-size: 0.95rem;
+  background: white;
+  transition: border-color 0.15s, box-shadow 0.15s;
+  color: var(--ink);
+}
+.field input:focus, .field select:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(184, 52, 26, 0.1);
+}
+.field input[type="number"] { font-family: 'JetBrains Mono', monospace; }
+
+.btn {
+  padding: 0.7rem 1.4rem;
+  border: 1px solid var(--ink);
+  background: var(--ink);
+  color: var(--bg-card);
+  border-radius: 3px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 500;
+  transition: all 0.15s;
+  letter-spacing: 0.03em;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.btn:hover { background: var(--accent); border-color: var(--accent); }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-secondary { background: transparent; color: var(--ink); }
+.btn-secondary:hover { background: var(--ink); color: var(--bg-card); }
+.btn-danger { background: transparent; color: var(--accent); border-color: var(--accent); padding: 0.4rem 0.85rem; font-size: 0.85rem; }
+.btn-danger:hover { background: var(--accent); color: white; }
+.btn-row { display: flex; gap: 0.75rem; margin-top: 1.5rem; flex-wrap: wrap; }
+
+/* Table */
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 4px; background: var(--bg-card); }
+table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+thead { background: #ede8d8; border-bottom: 1px solid var(--line); }
+th {
+  text-align: left;
+  padding: 0.85rem 1rem;
+  font-weight: 500;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-soft);
+  font-family: 'JetBrains Mono', monospace;
+  white-space: nowrap;
+}
+td { padding: 0.9rem 1rem; border-bottom: 1px solid var(--line-soft); vertical-align: middle; }
+tr:last-child td { border-bottom: none; }
+tbody tr:hover { background: rgba(184, 52, 26, 0.03); }
+.cell-num { font-family: 'JetBrains Mono', monospace; text-align: right; }
+.cell-name { font-weight: 500; }
+.cell-id { font-family: 'JetBrains Mono', monospace; color: var(--ink-faint); font-size: 0.85rem; }
+.empty-state { padding: 3rem 1rem; text-align: center; color: var(--ink-faint); font-style: italic; font-family: 'Fraunces', serif; }
+
+/* Result Items */
+.result-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-top: 1.5rem; }
+.result-item { padding: 1rem 1.25rem; background: white; border: 1px solid var(--line); border-radius: 3px; border-left: 3px solid var(--ink-faint); }
+.result-item.deduct { border-left-color: var(--accent); }
+.result-item.add { border-left-color: var(--green); }
+.result-item.total { border-left-color: var(--gold); background: #fdf9ee; }
+.result-label { font-size: 0.75rem; color: var(--ink-faint); text-transform: uppercase; letter-spacing: 0.08em; font-family: 'JetBrains Mono', monospace; margin-bottom: 0.3rem; }
+.result-value { font-family: 'JetBrains Mono', monospace; font-size: 1.35rem; font-weight: 500; word-break: break-word; overflow-wrap: anywhere; }
+.result-value.neg { color: var(--accent); }
+.result-value.pos { color: var(--green); }
+.result-item.total .result-value { font-size: 1.65rem; color: var(--gold); }
+
+/* Profile horizontal list */
+.profile-list { display: flex; flex-direction: column; gap: 0; border-top: 1px solid var(--line-soft); }
+.profile-row { display: flex; align-items: center; padding: 0.85rem 0; border-bottom: 1px solid var(--line-soft); gap: 1rem; }
+.profile-label { flex: 0 0 110px; font-size: 0.72rem; color: var(--ink-faint); text-transform: uppercase; letter-spacing: 0.08em; font-family: 'JetBrains Mono', monospace; font-weight: 500; }
+.profile-value { flex: 1; font-size: 0.95rem; color: var(--ink); word-break: break-all; min-width: 0; font-weight: 500; }
+.profile-value.mono { font-family: 'JetBrains Mono', monospace; font-size: 0.88rem; }
+.profile-value.muted { color: var(--ink-faint); font-style: italic; font-weight: 400; }
+@media (max-width: 480px) {
+  .profile-row { flex-direction: column; align-items: flex-start; gap: 0.3rem; padding: 0.7rem 0; }
+  .profile-label { flex: none; }
+}
+
+/* Payslip */
+.payslip { background: white; padding: 2.5rem; border: 1px solid var(--line); border-radius: 4px; max-width: 760px; margin: 0 auto; box-shadow: var(--shadow); }
+.payslip-header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid var(--ink); padding-bottom: 1.25rem; margin-bottom: 1.5rem; }
+.payslip-title { font-family: 'Fraunces', serif; font-size: 1.75rem; font-weight: 600; }
+.payslip-title em { font-style: italic; font-weight: 300; color: var(--accent); display: block; font-size: 0.9rem; margin-top: 0.2rem; }
+.payslip-meta { text-align: right; font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; color: var(--ink-soft); }
+.payslip-meta strong { display: block; font-size: 1rem; color: var(--ink); margin-bottom: 0.2rem; }
+.payslip-emp { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 0.75rem 1.5rem; padding: 1rem 0; margin-bottom: 1.5rem; border-bottom: 1px solid var(--line); }
+.payslip-emp-item .label { font-size: 0.7rem; color: var(--ink-faint); text-transform: uppercase; letter-spacing: 0.08em; font-family: 'JetBrains Mono', monospace; margin-bottom: 0.2rem; }
+.payslip-emp-item .value { font-weight: 500; }
+.payslip-section { margin-bottom: 1.5rem; }
+.payslip-section-title { font-family: 'Fraunces', serif; font-style: italic; font-size: 1rem; color: var(--ink-soft); margin-bottom: 0.5rem; border-bottom: 1px dashed var(--line); padding-bottom: 0.3rem; }
+.payslip-row { display: flex; justify-content: space-between; padding: 0.4rem 0; font-size: 0.95rem; }
+.payslip-row .lbl { color: var(--ink-soft); }
+.payslip-row .amt { font-family: 'JetBrains Mono', monospace; font-weight: 500; }
+.payslip-row.subtotal { border-top: 1px solid var(--line); margin-top: 0.5rem; padding-top: 0.6rem; font-weight: 600; }
+.payslip-total { margin-top: 1.5rem; padding: 1.25rem; background: #fdf9ee; border: 1px solid var(--gold); border-radius: 3px; display: flex; justify-content: space-between; align-items: center; }
+.payslip-total .lbl { font-family: 'Fraunces', serif; font-size: 1.2rem; font-weight: 500; }
+.payslip-total .amt { font-family: 'JetBrains Mono', monospace; font-size: 1.75rem; font-weight: 600; color: var(--gold); }
+.payslip-footer { margin-top: 2rem; padding-top: 1rem; border-top: 1px dashed var(--line); display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--ink-faint); font-family: 'JetBrains Mono', monospace; }
+
+/* Notice */
+.notice { padding: 0.85rem 1rem; background: #fdf4e8; border: 1px solid #e8d4a8; border-left: 3px solid var(--gold); border-radius: 3px; font-size: 0.85rem; color: #6b5320; margin-bottom: 1rem; line-height: 1.5; }
+.notice strong { color: var(--gold); }
+.notice.error { background:#fbe9e4; border-color:#e8b8a8; border-left-color:var(--accent); color:#6b1f10; }
+.notice.error strong { color: var(--accent); }
+
+/* Login */
+.login-overlay { position: fixed; inset: 0; background: var(--bg); z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 2rem 1rem;
+  background-image: radial-gradient(ellipse at top right, rgba(184, 52, 26, 0.06), transparent 50%), radial-gradient(ellipse at bottom left, rgba(160, 133, 64, 0.06), transparent 50%); }
+.login-box { width: 100%; max-width: 440px; background: var(--bg-card); border: 1px solid var(--line); border-radius: 6px; padding: 2.5rem; box-shadow: 0 1px 0 rgba(0,0,0,0.04), 0 16px 48px rgba(40,30,20,0.08); }
+.login-title { font-family: 'Fraunces', serif; font-size: 1.85rem; font-weight: 500; }
+.login-title em { font-style: italic; font-weight: 300; color: var(--accent); }
+.login-sub { font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; color: var(--ink-faint); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 2rem; padding-bottom: 1rem; border-bottom: 1px solid var(--line); }
+.login-form .field { margin-bottom: 1.1rem; }
+.login-form .btn { width: 100%; justify-content: center; padding: 0.85rem; font-size: 0.95rem; }
+.login-error { padding: 0.7rem 0.9rem; background: #fbe9e4; border: 1px solid #e8b8a8; border-left: 3px solid var(--accent); border-radius: 3px; font-size: 0.85rem; color: #6b1f10; margin-bottom: 1rem; display: none; }
+.login-error.show { display: block; }
+.login-hint { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px dashed var(--line); font-size: 0.78rem; color: var(--ink-faint); line-height: 1.6; }
+.login-hint code { background: #f0e8d0; padding: 1px 5px; border-radius: 2px; font-family: 'JetBrains Mono', monospace; font-size: 0.85em; }
+
+/* Role-based visibility */
+/* tabs：只在符合角色時顯示 */
+.tab.admin-only, .tab.hr-only, .tab.emp-only, .tab.admin-hr-only { display: none; }
+body[data-role="admin"] .tab.admin-only,
+body[data-role="admin"] .tab.admin-hr-only,
+body[data-role="hr"] .tab.hr-only,
+body[data-role="hr"] .tab.admin-hr-only,
+body[data-role="employee"] .tab.emp-only { display: inline-flex; }
+/* sections：顯隱完全由 JS 控制的 .active 決定，不需要 role 規則 */
+
+/* Loading */
+.spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.6s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Print */
+@media print {
+  body { background: white; }
+  .header, .tabs, .section-header, .card-title, .btn-row, .no-print { display: none !important; }
+  .main, .card { padding: 0; margin: 0; box-shadow: none; border: none; background: white; }
+  .section { display: block !important; }
+  .section:not(#section-payslip):not(#section-my-payroll) { display: none !important; }
+  .payslip { border: none; box-shadow: none; padding: 1rem; }
+}
+
+@media (max-width: 640px) {
+  .header { padding: 1rem; }
+  .main { padding: 1rem; }
+  .tabs { padding: 0 1rem; }
+  .tab { padding: 0.85rem 1rem; font-size: 0.85rem; }
+  .section-title { font-size: 1.5rem; }
+  .login-box { padding: 1.5rem; }
+  .payslip { padding: 1.25rem; }
+  .payslip-total .amt { font-size: 1.4rem; }
+}
+</style>
+</head>
+<body>
+
+<!-- ============ LOGIN ============ -->
+<div id="login-overlay" class="login-overlay">
+  <div class="login-box">
+    <div class="login-title">薪資管理 <em>Login</em></div>
+    <div class="login-sub">PocketBase · Powered Edition</div>
+    <div id="login-error" class="login-error"></div>
+
+    <!-- 連線設定（僅當未設定時顯示） -->
+    <div id="setup-form" style="display:none;">
+      <div class="notice"><strong>首次使用</strong>　請填入 PocketBase 伺服器網址（內網範例：<code>http://192.168.0.48:8090</code>）</div>
+      <div class="field" style="margin-bottom:1rem;">
+        <label>PocketBase URL</label>
+        <input type="url" id="setup-url" placeholder="http://192.168.0.48:8090" required>
+      </div>
+      <button class="btn" id="setup-save" style="width:100%; justify-content:center; padding:0.85rem;">儲存並繼續</button>
+    </div>
+
+    <!-- 登入表單 -->
+    <form id="login-form" class="login-form" onsubmit="return false;">
+      <div class="field">
+        <label>Email</label>
+        <input type="email" id="login-email" autocomplete="username" required autofocus>
+      </div>
+      <div class="field">
+        <label>密碼</label>
+        <input type="password" id="login-password" autocomplete="current-password" required>
+      </div>
+      <button class="btn" id="login-submit" type="submit">登入</button>
+    </form>
+    <div class="login-hint">
+      <strong style="color:var(--ink-soft);">Server</strong>　<code id="server-display">未設定</code>
+      <button id="server-change" style="background:none; border:none; color:var(--accent); cursor:pointer; font-size:inherit; padding:0; margin-left:0.5rem; text-decoration:underline;">變更</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ APP ============ -->
+<div id="app-root" style="display:none;">
+
+<header class="header">
+  <div class="header-title">
+    <span class="ch">薪資管理</span>
+    <span class="en">— Payroll System</span>
+  </div>
+  <div class="user-bar">
+    <span class="role-tag" id="user-role-tag">—</span>
+    <span class="uname" id="user-name">—</span>
+    <button class="logout" id="logout-btn">登出</button>
+  </div>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button class="tab active admin-hr-only" data-tab="employees"><span class="num">i.</span>員工資料</button>
+  <button class="tab admin-hr-only" data-tab="calculate"><span class="num">ii.</span>薪資計算</button>
+  <button class="tab admin-hr-only" data-tab="history"><span class="num">iii.</span>歷史記錄</button>
+  <button class="tab admin-only" data-tab="users"><span class="num">iv.</span>使用者管理</button>
+  <button class="tab admin-only" data-tab="reference"><span class="num">v.</span>費率設定</button>
+  <button class="tab emp-only active" data-tab="my-payroll"><span class="num">i.</span>我的薪資</button>
+  <button class="tab emp-only" data-tab="my-history"><span class="num">ii.</span>歷史記錄</button>
+  <button class="tab" data-tab="profile"><span class="num">·</span>個人設定</button>
+  <button class="tab admin-hr-only" data-tab="payslip"><span class="num">·</span>薪資單</button>
+</nav>
+
+<main class="main">
+
+  <!-- EMPLOYEES (admin/hr) -->
+  <section id="section-employees" class="section active admin-hr-only">
+    <div class="section-header">
+      <div>
+        <h2 class="section-title">員工<em>資料</em></h2>
+        <p class="section-desc">維護員工基本資料、月薪與眷屬人數</p>
+      </div>
+    </div>
+    <div class="card">
+      <h3 class="card-title">新增 / 編輯員工</h3>
+      <form id="emp-form" onsubmit="return false;">
+        <div class="form-grid">
+          <div class="field"><label>員工編號</label><input type="text" id="emp-id" required placeholder="如 E001"></div>
+          <div class="field"><label>姓名</label><input type="text" id="emp-name" required placeholder="王小明"></div>
+          <div class="field"><label>部門</label><input type="text" id="emp-dept" placeholder="工程部"></div>
+          <div class="field"><label>職稱</label><input type="text" id="emp-title" placeholder="軟體工程師"></div>
+          <div class="field"><label>月薪 (NT$)</label><input type="number" id="emp-salary" min="0" step="100" required></div>
+          <div class="field"><label>每月固定津貼</label><input type="number" id="emp-allowance" min="0" step="100" value="0"></div>
+          <div class="field"><label>健保眷屬數</label><input type="number" id="emp-deps" min="0" max="3" value="0"></div>
+          <div class="field"><label>勞退自提率 (0-6%)</label><input type="number" id="emp-self" min="0" max="6" step="0.5" value="0"></div>
+          <div class="field"><label>到職日</label><input type="date" id="emp-hire"></div>
+        </div>
+        <div class="btn-row">
+          <button class="btn" id="emp-save">儲存員工</button>
+          <button class="btn btn-secondary" id="emp-clear">清除欄位</button>
+        </div>
+      </form>
+    </div>
+    <div class="card">
+      <h3 class="card-title">員工列表</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>編號</th><th>姓名</th><th class="cell-num">月薪</th><th class="cell-num">津貼</th><th>眷屬</th><th>自提</th><th>到職日</th><th>操作</th></tr></thead>
+          <tbody id="emp-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- CALCULATE (admin/hr) -->
+  <section id="section-calculate" class="section admin-hr-only">
+    <div class="section-header">
+      <div>
+        <h2 class="section-title">薪資<em>計算</em></h2>
+        <p class="section-desc">計算後可儲存進歷史並產生薪資單</p>
+      </div>
+    </div>
+    <div class="card">
+      <h3 class="card-title">選擇員工</h3>
+      <div class="form-grid">
+        <div class="field"><label>員工</label><select id="calc-emp"><option value="">請先建立員工</option></select></div>
+        <div class="field"><label>計薪月份</label><input type="month" id="calc-month"></div>
+        <div class="field"><label>平日加班 1.34 時數</label><input type="number" id="calc-ot1" min="0" step="0.5" value="0"></div>
+        <div class="field"><label>平日加班 1.67 時數</label><input type="number" id="calc-ot2" min="0" step="0.5" value="0"></div>
+        <div class="field"><label>休息日加班 1.34 時數</label><input type="number" id="calc-rd1" min="0" step="0.5" value="0"></div>
+        <div class="field"><label>休息日加班 1.67 時數</label><input type="number" id="calc-rd2" min="0" step="0.5" value="0"></div>
+        <div class="field"><label>績效獎金</label><input type="number" id="calc-bonus" min="0" step="100" value="0"></div>
+        <div class="field"><label>請假扣款</label><input type="number" id="calc-leave" min="0" step="100" value="0"></div>
+      </div>
+      <div class="btn-row">
+        <button class="btn" id="calc-run">計算並儲存</button>
+        <button class="btn btn-secondary" id="calc-payslip">產生薪資單</button>
+      </div>
+    </div>
+    <div id="calc-output" style="display:none;">
+      <div class="card"><h3 class="card-title">計算結果</h3><div id="calc-detail"></div></div>
+    </div>
+  </section>
+
+  <!-- HISTORY (admin/hr) -->
+  <section id="section-history" class="section admin-hr-only">
+    <div class="section-header">
+      <div>
+        <h2 class="section-title">歷史<em>記錄</em></h2>
+        <p class="section-desc">查詢全公司薪資歷史</p>
+      </div>
+    </div>
+    <div class="card">
+      <h3 class="card-title">查詢條件</h3>
+      <div class="form-grid">
+        <div class="field"><label>員工</label><select id="hist-emp"><option value="">全部員工</option></select></div>
+        <div class="field"><label>月份 (起)</label><input type="month" id="hist-from"></div>
+        <div class="field"><label>月份 (迄)</label><input type="month" id="hist-to"></div>
+      </div>
+      <div class="btn-row">
+        <button class="btn" id="hist-search">查詢</button>
+        <button class="btn btn-secondary" id="hist-export">匯出 CSV</button>
+      </div>
+    </div>
+    <div class="card">
+      <h3 class="card-title">記錄列表</h3>
+      <div id="hist-summary" style="margin-bottom:1rem; font-size:0.9rem; color:var(--ink-soft);"></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>月份</th><th>員工</th><th class="cell-num">應發</th><th class="cell-num">勞保</th><th class="cell-num">健保</th><th class="cell-num">所得稅</th><th class="cell-num">自提</th><th class="cell-num">實領</th><th>操作</th></tr></thead>
+          <tbody id="hist-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- USERS (admin) -->
+  <section id="section-users" class="section admin-only">
+    <div class="section-header">
+      <div>
+        <h2 class="section-title">使用者<em>管理</em></h2>
+        <p class="section-desc">建立員工登入帳號、設定權限</p>
+      </div>
+    </div>
+    <div class="card">
+      <h3 class="card-title">新增使用者</h3>
+      <form id="user-form" onsubmit="return false;">
+        <div class="form-grid">
+          <div class="field"><label>Email</label><input type="email" id="user-email" required></div>
+          <div class="field"><label>顯示名稱</label><input type="text" id="user-display"></div>
+          <div class="field"><label>角色</label><select id="user-role"><option value="employee">員工</option><option value="hr">HR / 會計</option><option value="admin">管理者</option></select></div>
+          <div class="field"><label>綁定員工 (員工角色必填)</label><select id="user-emp-bind"><option value="">— 不綁定 —</option></select></div>
+          <div class="field"><label>初始密碼 (≥8 字元)</label><input type="text" id="user-password" minlength="8"></div>
+        </div>
+        <div class="btn-row">
+          <button class="btn" id="user-save">建立使用者</button>
+          <button class="btn btn-secondary" id="user-clear">清除欄位</button>
+        </div>
+      </form>
+    </div>
+    <div class="card">
+      <h3 class="card-title">使用者列表</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Email</th><th>顯示名稱</th><th>角色</th><th>綁定員工</th><th>建立時間</th><th>操作</th></tr></thead>
+          <tbody id="user-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- REFERENCE / RATE (admin) -->
+  <section id="section-reference" class="section admin-only">
+    <div class="section-header">
+      <div>
+        <h2 class="section-title">費率<em>設定</em></h2>
+        <p class="section-desc">當主管機關調整費率時可在此修改</p>
+      </div>
+      <div class="user-bar">當前版本　<strong id="rate-version-text">—</strong></div>
+    </div>
+    <div class="notice"><strong>說明</strong>　修改費率後需按「儲存」才會生效。已儲存的歷史記錄保留當時的費率快照，不受影響。</div>
+    <div class="card">
+      <h3 class="card-title">保險費率</h3>
+      <div class="form-grid">
+        <div class="field"><label>勞保 (含就保) %</label><input type="number" id="rate-labor" step="0.01"></div>
+        <div class="field"><label>勞工負擔比例 %</label><input type="number" id="rate-labor-emp" step="1"></div>
+        <div class="field"><label>雇主負擔比例 %</label><input type="number" id="rate-labor-er" step="1"></div>
+        <div class="field"><label>健保費率 %</label><input type="number" id="rate-nhi" step="0.01"></div>
+        <div class="field"><label>健保員工負擔 %</label><input type="number" id="rate-nhi-emp" step="1"></div>
+        <div class="field"><label>健保雇主負擔 %</label><input type="number" id="rate-nhi-er" step="1"></div>
+        <div class="field"><label>健保平均眷口數</label><input type="number" id="rate-nhi-deps" step="0.01"></div>
+        <div class="field"><label>勞退提繳率 %</label><input type="number" id="rate-pension" step="0.1"></div>
+        <div class="field"><label>版本標籤</label><input type="text" id="rate-version" placeholder="2026 / 民國 115 年"></div>
+        <div class="field"><label>勞保最高投保</label><input type="number" id="grade-labor-max" step="100"></div>
+        <div class="field"><label>健保最高投保</label><input type="number" id="grade-nhi-max" step="100"></div>
+        <div class="field"><label>勞退最高投保</label><input type="number" id="grade-pension-max" step="100"></div>
+      </div>
+      <div class="btn-row">
+        <button class="btn" id="rate-save">儲存費率</button>
+        <button class="btn btn-secondary" id="rate-init">重新載入預設值</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- MY PAYROLL (employee) -->
+  <section id="section-my-payroll" class="section emp-only">
+    <div class="section-header">
+      <div>
+        <h2 class="section-title">我的<em>薪資</em></h2>
+        <p class="section-desc">查看本人最新薪資單</p>
+      </div>
+    </div>
+    <div id="my-latest-area"></div>
+  </section>
+
+  <!-- MY HISTORY (employee) -->
+  <section id="section-my-history" class="section emp-only">
+    <div class="section-header">
+      <div>
+        <h2 class="section-title">我的<em>歷史</em></h2>
+        <p class="section-desc">查詢過往薪資</p>
+      </div>
+    </div>
+    <div class="card">
+      <h3 class="card-title">記錄列表</h3>
+      <div id="my-hist-summary" style="margin-bottom:1rem; font-size:0.9rem; color:var(--ink-soft);"></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>月份</th><th class="cell-num">應發</th><th class="cell-num">勞保</th><th class="cell-num">健保</th><th class="cell-num">所得稅</th><th class="cell-num">自提</th><th class="cell-num">實領</th><th>操作</th></tr></thead>
+          <tbody id="my-hist-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- PAYSLIP (admin/hr) -->
+  <section id="section-payslip" class="section admin-hr-only">
+    <div class="section-header no-print">
+      <div>
+        <h2 class="section-title">薪資<em>單</em></h2>
+        <p class="section-desc">可列印或存 PDF</p>
+      </div>
+      <div class="btn-row" style="margin-top:0;">
+        <button class="btn" onclick="window.print()">列印 / 存 PDF</button>
+      </div>
+    </div>
+    <div id="payslip-area"><div class="empty-state">請先在「薪資計算」產生</div></div>
+  </section>
+
+  <!-- PROFILE (all) -->
+  <section id="section-profile" class="section">
+    <div class="section-header">
+      <div>
+        <h2 class="section-title">個人<em>設定</em></h2>
+        <p class="section-desc">變更密碼與檢視帳號</p>
+      </div>
+    </div>
+    <div class="card">
+      <h3 class="card-title">帳號資訊</h3>
+      <div class="profile-list">
+        <div class="profile-row">
+          <div class="profile-label">Email</div>
+          <div class="profile-value mono" id="profile-email">—</div>
+        </div>
+        <div class="profile-row">
+          <div class="profile-label">顯示名稱</div>
+          <div class="profile-value" id="profile-display">—</div>
+        </div>
+        <div class="profile-row">
+          <div class="profile-label">角色</div>
+          <div class="profile-value" id="profile-role">—</div>
+        </div>
+        <div class="profile-row" style="border-bottom:none;">
+          <div class="profile-label">綁定員工</div>
+          <div class="profile-value" id="profile-emp">—</div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <h3 class="card-title">變更密碼</h3>
+      <form id="pwd-form" onsubmit="return false;">
+        <div class="form-grid">
+          <div class="field"><label>目前密碼</label><input type="password" id="pwd-old" required></div>
+          <div class="field"><label>新密碼</label><input type="password" id="pwd-new" required minlength="8"></div>
+          <div class="field"><label>確認新密碼</label><input type="password" id="pwd-new2" required minlength="8"></div>
+        </div>
+        <div class="btn-row"><button class="btn" id="pwd-save">變更密碼</button></div>
+      </form>
+    </div>
+  </section>
+
+</main>
+</div>
+
+<script>
+'use strict';
+
+/* ===================================================================
+ * GLOBAL STATE
+ * =================================================================== */
+const URL_KEY = 'pb_url';
+let pb = null;             // PocketBase instance
+let currentUser = null;
+let employees = [];        // cache
+let currentRates = null;   // cache
+
+/* ===================================================================
+ * DEFAULT RATES (2026 台灣) — 用於初始化 rate_config
+ * =================================================================== */
+const DEFAULT_RATES = {
+  versionLabel: '2026 / 民國 115 年',
+  labor: 0.125, laborEmp: 0.20, laborEr: 0.70,
+  nhi: 0.0517, nhiEmp: 0.30, nhiEr: 0.60, nhiAvgDeps: 0.56,
+  pension: 0.06,
+  laborMax: 45800,
+  nhiMax: 313000,
+  pensionMax: 150000,
+  laborGrades: [11100, 12540, 13500, 15840, 16500, 17280, 17880, 19047, 20008, 21009, 22000, 23100, 24000, 25250, 26400, 27600, 28800, 29500, 30300, 31800, 33300, 34800, 36300, 38200, 40100, 42000, 43900, 45800],
+  nhiGrades: [29500, 30300, 31800, 33300, 34800, 36300, 38200, 40100, 42000, 43900, 45800, 48200, 50600, 53000, 55400, 57800, 60800, 63800, 66800, 69800, 72800, 76500, 80200, 83900, 87600, 92100, 96600, 101100, 105600, 110100, 115500, 120900, 126300, 131700, 137100, 142500, 147900, 150000, 156400, 162800, 169200, 175600, 182000, 189500, 197000, 204500, 212000, 219500, 227000, 235800, 244600, 253400, 262200, 271000, 280900, 290800, 300700, 313000],
+  pensionGrades: [29500, 30300, 31800, 33300, 34800, 36300, 38200, 40100, 42000, 43900, 45800, 48200, 50600, 53000, 55400, 57800, 60800, 63800, 66800, 69800, 72800, 76500, 80200, 83900, 87600, 92100, 96600, 101100, 105600, 110100, 115500, 120900, 126300, 131700, 137100, 142500, 147900, 150000]
+};
+
+/* ===================================================================
+ * HELPERS
+ * =================================================================== */
+function fmt(n) {
+  if (n === undefined || n === null || isNaN(n)) return '0';
+  return Math.round(n).toLocaleString('en-US');
+}
+function escapeHtml(s) {
+  if (s == null) return '';
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function findGrade(salary, grades, max) {
+  if (salary >= max) return max;
+  for (const g of grades) if (salary <= g) return g;
+  return max;
+}
+function calcTax(taxableMonthly) {
+  if (taxableMonthly <= 88500) return 0;
+  if (taxableMonthly <= 147000) return Math.round(taxableMonthly * 0.05);
+  if (taxableMonthly <= 221000) return Math.round(taxableMonthly * 0.12);
+  if (taxableMonthly <= 443000) return Math.round(taxableMonthly * 0.20);
+  if (taxableMonthly <= 830000) return Math.round(taxableMonthly * 0.30);
+  return Math.round(taxableMonthly * 0.40);
+}
+
+/* ===================================================================
+ * AUTH / SETUP
+ * =================================================================== */
+function getStoredUrl() { return localStorage.getItem(URL_KEY) || ''; }
+function setStoredUrl(u) {
+  u = u.trim().replace(/\/$/, '');
+  localStorage.setItem(URL_KEY, u);
+}
+
+function initPB() {
+  let url = getStoredUrl();
+  // 自動偵測：若部署在 PocketBase pb_public 同源，URL 留空就好
+  if (!url) {
+    // 如果是從 http(s):// 載入（不是 file://），假設 PocketBase 在同源
+    if (location.protocol === 'http:' || location.protocol === 'https:') {
+      url = location.origin;
+      // 不寫進 localStorage，這樣使用者要自訂時還是能改
+    } else {
+      return false;
+    }
+  }
+  pb = new PocketBase(url);
+  pb.autoCancellation(false);
+  return true;
+}
+
+function showSetupForm() {
+  document.getElementById('setup-form').style.display = 'block';
+  document.getElementById('login-form').style.display = 'none';
+  document.getElementById('setup-url').focus();
+}
+function showLoginForm() {
+  document.getElementById('setup-form').style.display = 'none';
+  document.getElementById('login-form').style.display = '';
+  document.getElementById('server-display').textContent = getStoredUrl() || '未設定';
+  document.getElementById('login-email').focus();
+}
+
+document.getElementById('setup-save').addEventListener('click', () => {
+  const url = document.getElementById('setup-url').value.trim();
+  if (!url) { alert('請輸入網址'); return; }
+  if (!/^https?:\/\//i.test(url)) { alert('網址必須以 http:// 或 https:// 開頭'); return; }
+  setStoredUrl(url);
+  if (!initPB()) { alert('連線失敗'); return; }
+  showLoginForm();
+});
+
+document.getElementById('server-change').addEventListener('click', () => {
+  document.getElementById('setup-url').value = getStoredUrl();
+  showSetupForm();
+});
+
+document.getElementById('login-form').addEventListener('submit', async () => {
+  const email = document.getElementById('login-email').value.trim();
+  const pwd = document.getElementById('login-password').value;
+  const errEl = document.getElementById('login-error');
+  errEl.classList.remove('show');
+  if (!email || !pwd) { errEl.textContent = '請輸入 Email 與密碼'; errEl.classList.add('show'); return; }
+  if (!pb) {
+    if (!initPB()) { errEl.textContent = '尚未設定伺服器網址'; errEl.classList.add('show'); return; }
+  }
+  const submitBtn = document.getElementById('login-submit');
+  submitBtn.disabled = true;
+  submitBtn.innerHTML = '<span class="spinner"></span> 登入中…';
+  try {
+    const auth = await pb.collection('users').authWithPassword(email, pwd);
+    currentUser = auth.record;
+    if (!currentUser.role) {
+      errEl.textContent = '此帳號未設定角色，請聯絡管理者';
+      errEl.classList.add('show');
+      pb.authStore.clear();
+      return;
+    }
+    await onLoginSuccess();
+  } catch (err) {
+    console.error(err);
+    errEl.textContent = err && err.message ? '登入失敗：' + err.message : '帳號或密碼錯誤';
+    errEl.classList.add('show');
+  } finally {
+    submitBtn.disabled = false;
+    submitBtn.textContent = '登入';
+  }
+});
+
+document.getElementById('logout-btn').addEventListener('click', () => {
+  if (!confirm('確定登出？')) return;
+  pb.authStore.clear();
+  currentUser = null;
+  // 清除 hash，避免下次登入跳到上次的分頁
+  history.replaceState(null, '', location.pathname);
+  location.reload();
+});
+
+async function onLoginSuccess() {
+  document.getElementById('login-overlay').style.display = 'none';
+  document.getElementById('app-root').style.display = '';
+  document.body.dataset.role = currentUser.role;
+  const tag = document.getElementById('user-role-tag');
+  tag.className = 'role-tag ' + currentUser.role;
+  tag.textContent = currentUser.role === 'admin' ? '管理者' : currentUser.role === 'hr' ? 'HR/會計' : '員工';
+  document.getElementById('user-name').textContent = currentUser.displayName || currentUser.email;
+
+  // 載入必要資料
+  await loadRates();
+  if (currentUser.role === 'admin' || currentUser.role === 'hr') {
+    await loadEmployees();
+    document.getElementById('calc-month').value = new Date().toISOString().slice(0,7);
+  }
+
+  // 決定要切到哪個分頁：優先讀 URL hash，沒有就用角色預設首頁
+  const hashTab = location.hash.replace(/^#/, '');
+  const defaultTab = ROLE_TABS[currentUser.role] ? ROLE_TABS[currentUser.role][0] : 'profile';
+  const targetTab = (hashTab && ROLE_TABS[currentUser.role] && ROLE_TABS[currentUser.role].includes(hashTab))
+    ? hashTab
+    : defaultTab;
+  switchTab(targetTab);
+
+  updateProfilePanel();
+}
+
+/* ===================================================================
+ * TAB SWITCHING
+ * =================================================================== */
+// 各角色允許的分頁
+const ROLE_TABS = {
+  admin: ['employees', 'calculate', 'history', 'users', 'reference', 'payslip', 'profile'],
+  hr: ['employees', 'calculate', 'history', 'payslip', 'profile'],
+  employee: ['my-payroll', 'my-history', 'profile']
+};
+
+document.querySelectorAll('.tab').forEach(btn => {
+  btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+});
+
+function switchTab(name, opts) {
+  opts = opts || {};
+  // 權限檢查：若使用者沒有此分頁的權限，導回該角色預設首頁
+  if (currentUser && ROLE_TABS[currentUser.role]) {
+    if (!ROLE_TABS[currentUser.role].includes(name)) {
+      name = ROLE_TABS[currentUser.role][0];
+    }
+  }
+  document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  const t = document.querySelector(`[data-tab="${name}"]`);
+  const s = document.getElementById('section-' + name);
+  if (t) t.classList.add('active');
+  if (s) s.classList.add('active');
+  // 同步 URL hash（不觸發 hashchange）
+  if (!opts.skipHash) {
+    const newHash = '#' + name;
+    if (location.hash !== newHash) {
+      history.replaceState(null, '', newHash);
+    }
+  }
+  if (name === 'history') doHistorySearch();
+  if (name === 'users') { renderUsers(); refreshUserEmpSelect(); }
+  if (name === 'reference') fillRateForm();
+  if (name === 'my-payroll') renderMyPayroll();
+  if (name === 'my-history') renderMyHistory();
+  if (name === 'profile') updateProfilePanel();
+}
+
+// 監聽瀏覽器上一頁/下一頁
+window.addEventListener('hashchange', () => {
+  const hash = location.hash.replace(/^#/, '');
+  if (hash) switchTab(hash, { skipHash: true });
+});
+
+/* ===================================================================
+ * EMPLOYEES (admin/hr)
+ * =================================================================== */
+async function loadEmployees() {
+  try {
+    const list = await pb.collection('employees').getFullList({ sort: 'empId' });
+    employees = list;
+    renderEmployees();
+    refreshCalcEmpSelect();
+    refreshHistEmpSelect();
+  } catch (e) { console.error('loadEmployees', e); }
+}
+
+function renderEmployees() {
+  const tbody = document.getElementById('emp-tbody');
+  if (!tbody) return;
+  if (employees.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="8" class="empty-state">尚無員工</td></tr>';
+    return;
+  }
+  tbody.innerHTML = employees.map(e => `
+    <tr>
+      <td class="cell-id">${escapeHtml(e.empId)}</td>
+      <td class="cell-name">${escapeHtml(e.name)}</td>
+      <td class="cell-num">${fmt(e.salary)}</td>
+      <td class="cell-num">${fmt(e.allowance || 0)}</td>
+      <td class="cell-num">${e.deps || 0}</td>
+      <td class="cell-num">${e.selfRate || 0}%</td>
+      <td class="cell-id">${e.hire || '—'}</td>
+      <td>
+        <button class="btn-danger btn" onclick="editEmp('${e.id}')">編輯</button>
+        ${currentUser.role === 'admin' ? `<button class="btn-danger btn" onclick="delEmp('${e.id}')">刪除</button>` : ''}
+      </td>
+    </tr>
+  `).join('');
+}
+
+function clearEmpForm() {
+  ['emp-id','emp-name','emp-dept','emp-title','emp-salary','emp-hire'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('emp-allowance').value = '0';
+  document.getElementById('emp-deps').value = '0';
+  document.getElementById('emp-self').value = '0';
+  document.getElementById('emp-form').dataset.editing = '';
+  document.getElementById('emp-id').disabled = false;
+}
+
+document.getElementById('emp-save').addEventListener('click', async () => {
+  const data = {
+    empId: document.getElementById('emp-id').value.trim(),
+    name: document.getElementById('emp-name').value.trim(),
+    dept: document.getElementById('emp-dept').value.trim(),
+    title: document.getElementById('emp-title').value.trim(),
+    salary: parseInt(document.getElementById('emp-salary').value) || 0,
+    allowance: parseInt(document.getElementById('emp-allowance').value) || 0,
+    deps: Math.min(3, Math.max(0, parseInt(document.getElementById('emp-deps').value) || 0)),
+    selfRate: Math.min(6, Math.max(0, parseFloat(document.getElementById('emp-self').value) || 0)),
+    hire: document.getElementById('emp-hire').value
+  };
+  if (!data.empId || !data.name || data.salary <= 0) { alert('請填寫員工編號、姓名與月薪'); return; }
+  const editingId = document.getElementById('emp-form').dataset.editing;
+  try {
+    if (editingId) {
+      await pb.collection('employees').update(editingId, data);
+    } else {
+      // 檢查重複 empId
+      const dup = employees.find(e => e.empId === data.empId);
+      if (dup) { alert('此員工編號已存在'); return; }
+      await pb.collection('employees').create(data);
+    }
+    await loadEmployees();
+    clearEmpForm();
+    alert('已儲存');
+  } catch (e) {
+    alert('儲存失敗：' + (e.message || e));
+  }
+});
+document.getElementById('emp-clear').addEventListener('click', clearEmpForm);
+
+window.editEmp = function(id) {
+  const e = employees.find(x => x.id === id);
+  if (!e) return;
+  document.getElementById('emp-id').value = e.empId;
+  document.getElementById('emp-id').disabled = true;
+  document.getElementById('emp-name').value = e.name;
+  document.getElementById('emp-dept').value = e.dept || '';
+  document.getElementById('emp-title').value = e.title || '';
+  document.getElementById('emp-salary').value = e.salary;
+  document.getElementById('emp-allowance').value = e.allowance || 0;
+  document.getElementById('emp-deps').value = e.deps || 0;
+  document.getElementById('emp-self').value = e.selfRate || 0;
+  document.getElementById('emp-hire').value = e.hire || '';
+  document.getElementById('emp-form').dataset.editing = id;
+  window.scrollTo({top:0, behavior:'smooth'});
+};
+
+window.delEmp = async function(id) {
+  if (!confirm('確定刪除？')) return;
+  try {
+    await pb.collection('employees').delete(id);
+    await loadEmployees();
+  } catch (e) { alert('刪除失敗：' + e.message); }
+};
+
+function refreshCalcEmpSelect() {
+  const sel = document.getElementById('calc-emp');
+  if (!sel) return;
+  if (employees.length === 0) { sel.innerHTML = '<option value="">請先建立員工</option>'; return; }
+  sel.innerHTML = '<option value="">— 請選擇 —</option>' +
+    employees.map(e => `<option value="${escapeHtml(e.empId)}">${escapeHtml(e.empId)} · ${escapeHtml(e.name)}</option>`).join('');
+}
+
+/* ===================================================================
+ * RATES
+ * =================================================================== */
+async function loadRates() {
+  try {
+    const list = await pb.collection('rate_config').getFullList({ sort: '-isActive,-created', limit: 1 });
+    if (list.length > 0) {
+      currentRates = list[0];
+    } else if (currentUser.role === 'admin') {
+      // 首次：建立預設
+      currentRates = await pb.collection('rate_config').create({ ...DEFAULT_RATES, isActive: true });
+    } else {
+      currentRates = DEFAULT_RATES;
+    }
+    document.getElementById('rate-version-text').textContent = currentRates.versionLabel || '—';
+  } catch (e) {
+    console.warn('loadRates failed, fallback to default', e);
+    currentRates = DEFAULT_RATES;
+  }
+}
+
+function fillRateForm() {
+  if (!currentRates) return;
+  // 若 currentRates 缺欄位，用 DEFAULT_RATES 補
+  const r = Object.assign({}, DEFAULT_RATES, currentRates);
+  const safe = (v, dec) => (v == null || isNaN(v)) ? '' : (dec != null ? Number(v).toFixed(dec) : v);
+  document.getElementById('rate-labor').value = safe(r.labor * 100, 2);
+  document.getElementById('rate-labor-emp').value = safe(r.laborEmp * 100, 0);
+  document.getElementById('rate-labor-er').value = safe(r.laborEr * 100, 0);
+  document.getElementById('rate-nhi').value = safe(r.nhi * 100, 2);
+  document.getElementById('rate-nhi-emp').value = safe(r.nhiEmp * 100, 0);
+  document.getElementById('rate-nhi-er').value = safe(r.nhiEr * 100, 0);
+  document.getElementById('rate-nhi-deps').value = safe(r.nhiAvgDeps);
+  document.getElementById('rate-pension').value = safe(r.pension * 100, 1);
+  document.getElementById('rate-version').value = r.versionLabel || '';
+  document.getElementById('grade-labor-max').value = safe(r.laborMax);
+  document.getElementById('grade-nhi-max').value = safe(r.nhiMax);
+  document.getElementById('grade-pension-max').value = safe(r.pensionMax);
+}
+
+document.getElementById('rate-save').addEventListener('click', async () => {
+  const data = {
+    versionLabel: document.getElementById('rate-version').value.trim() || currentRates.versionLabel,
+    labor: parseFloat(document.getElementById('rate-labor').value) / 100,
+    laborEmp: parseFloat(document.getElementById('rate-labor-emp').value) / 100,
+    laborEr: parseFloat(document.getElementById('rate-labor-er').value) / 100,
+    nhi: parseFloat(document.getElementById('rate-nhi').value) / 100,
+    nhiEmp: parseFloat(document.getElementById('rate-nhi-emp').value) / 100,
+    nhiEr: parseFloat(document.getElementById('rate-nhi-er').value) / 100,
+    nhiAvgDeps: parseFloat(document.getElementById('rate-nhi-deps').value),
+    pension: parseFloat(document.getElementById('rate-pension').value) / 100,
+    laborMax: parseInt(document.getElementById('grade-labor-max').value),
+    nhiMax: parseInt(document.getElementById('grade-nhi-max').value),
+    pensionMax: parseInt(document.getElementById('grade-pension-max').value),
+    laborGrades: currentRates.laborGrades || DEFAULT_RATES.laborGrades,
+    nhiGrades: currentRates.nhiGrades || DEFAULT_RATES.nhiGrades,
+    pensionGrades: currentRates.pensionGrades || DEFAULT_RATES.pensionGrades,
+    isActive: true
+  };
+  try {
+    if (currentRates && currentRates.id) {
+      currentRates = await pb.collection('rate_config').update(currentRates.id, data);
+    } else {
+      currentRates = await pb.collection('rate_config').create(data);
+    }
+    document.getElementById('rate-version-text').textContent = currentRates.versionLabel;
+    alert('費率已儲存');
+  } catch (e) { alert('儲存失敗：' + e.message); }
+});
+
+document.getElementById('rate-init').addEventListener('click', async () => {
+  if (!confirm('還原為 2026 預設值？')) return;
+  if (currentRates && currentRates.id) {
+    currentRates = await pb.collection('rate_config').update(currentRates.id, { ...DEFAULT_RATES, isActive: true });
+  } else {
+    currentRates = await pb.collection('rate_config').create({ ...DEFAULT_RATES, isActive: true });
+  }
+  fillRateForm();
+  document.getElementById('rate-version-text').textContent = currentRates.versionLabel;
+  alert('已還原為預設值');
+});
+
+/* ===================================================================
+ * PAYROLL CALCULATION
+ * =================================================================== */
+function computePayroll(emp, opts) {
+  const r = currentRates || DEFAULT_RATES;
+  const ot1 = opts.ot1 || 0, ot2 = opts.ot2 || 0;
+  const rd1 = opts.rd1 || 0, rd2 = opts.rd2 || 0;
+  const bonus = opts.bonus || 0, leave = opts.leave || 0;
+  const allowance = emp.allowance || 0;
+  const selfRate = emp.selfRate || 0;
+  const baseSalary = emp.salary;
+  const hourly = baseSalary / 240;
+  const otPay = Math.round(hourly * (ot1 * 1.34 + ot2 * 1.67 + rd1 * 1.34 + rd2 * 1.67));
+  const insuredBase = baseSalary + allowance + otPay;
+  const laborGrade = findGrade(insuredBase, r.laborGrades, r.laborMax);
+  const nhiGrade = findGrade(insuredBase, r.nhiGrades, r.nhiMax);
+  const pensionGrade = findGrade(insuredBase, r.pensionGrades, r.pensionMax);
+  const laborFee = Math.round(laborGrade * r.labor * r.laborEmp);
+  const nhiFee = Math.round(nhiGrade * r.nhi * r.nhiEmp * (1 + (emp.deps || 0)));
+  const selfContrib = Math.round(pensionGrade * (selfRate / 100));
+  const taxable = baseSalary + allowance + otPay + bonus - selfContrib;
+  const tax = calcTax(Math.max(0, taxable));
+  const laborFeeEmp = Math.round(laborGrade * r.labor * r.laborEr);
+  const nhiFeeEmp = Math.round(nhiGrade * r.nhi * r.nhiEr * (1 + r.nhiAvgDeps));
+  const pensionFeeEmp = Math.round(pensionGrade * r.pension);
+  const grossPay = baseSalary + allowance + otPay + bonus - leave;
+  const netPay = grossPay - laborFee - nhiFee - tax - selfContrib;
+  return {
+    empId: emp.empId, empName: emp.name,
+    baseSalary, allowance, otPay, bonus, leave,
+    grossPay, laborFee, nhiFee, tax, selfRate, selfContrib, netPay,
+    laborGrade, nhiGrade, pensionGrade,
+    laborFeeEmp, nhiFeeEmp, pensionFeeEmp,
+    rateVersion: r.versionLabel || '',
+    deps: emp.deps || 0
+  };
+}
+
+let lastCalc = null;
+
+document.getElementById('calc-run').addEventListener('click', async () => {
+  const empId = document.getElementById('calc-emp').value;
+  if (!empId) { alert('請選擇員工'); return; }
+  const emp = employees.find(e => e.empId === empId);
+  if (!emp) return;
+  const month = document.getElementById('calc-month').value || new Date().toISOString().slice(0,7);
+  const result = computePayroll(emp, {
+    ot1: parseFloat(document.getElementById('calc-ot1').value) || 0,
+    ot2: parseFloat(document.getElementById('calc-ot2').value) || 0,
+    rd1: parseFloat(document.getElementById('calc-rd1').value) || 0,
+    rd2: parseFloat(document.getElementById('calc-rd2').value) || 0,
+    bonus: parseInt(document.getElementById('calc-bonus').value) || 0,
+    leave: parseInt(document.getElementById('calc-leave').value) || 0,
+  });
+  result.month = month;
+  result.savedBy = currentUser.email;
+  lastCalc = result;
+
+  // 儲存 / 覆蓋至 payroll_records
+  try {
+    const existing = await pb.collection('payroll_records').getFullList({
+      filter: `empId = "${empId}" && month = "${month}"`
+    });
+    if (existing.length > 0) {
+      await pb.collection('payroll_records').update(existing[0].id, result);
+    } else {
+      await pb.collection('payroll_records').create(result);
+    }
+    renderCalcResult(result);
+  } catch (e) {
+    alert('儲存失敗：' + e.message);
+  }
+});
+
+document.getElementById('calc-payslip').addEventListener('click', () => {
+  if (!lastCalc) { alert('請先執行計算'); return; }
+  renderPayslip(lastCalc);
+  switchTab('payslip');
+});
+
+function renderCalcResult(c) {
+  document.getElementById('calc-output').style.display = 'block';
+  document.getElementById('calc-detail').innerHTML = `
+    <div class="result-grid">
+      <div class="result-item add"><div class="result-label">本薪</div><div class="result-value pos">${fmt(c.baseSalary)}</div></div>
+      <div class="result-item add"><div class="result-label">津貼</div><div class="result-value pos">${fmt(c.allowance)}</div></div>
+      <div class="result-item add"><div class="result-label">加班費</div><div class="result-value pos">${fmt(c.otPay)}</div></div>
+      <div class="result-item add"><div class="result-label">獎金</div><div class="result-value pos">${fmt(c.bonus)}</div></div>
+      <div class="result-item deduct"><div class="result-label">請假扣款</div><div class="result-value neg">−${fmt(c.leave)}</div></div>
+      <div class="result-item deduct"><div class="result-label">勞保 (${fmt(c.laborGrade)})</div><div class="result-value neg">−${fmt(c.laborFee)}</div></div>
+      <div class="result-item deduct"><div class="result-label">健保 ${c.deps>0?'(+'+c.deps+'眷)':''}</div><div class="result-value neg">−${fmt(c.nhiFee)}</div></div>
+      <div class="result-item deduct"><div class="result-label">所得稅</div><div class="result-value neg">−${fmt(c.tax)}</div></div>
+      ${c.selfContrib>0?`<div class="result-item deduct"><div class="result-label">勞退自提 ${c.selfRate}%</div><div class="result-value neg">−${fmt(c.selfContrib)}</div></div>`:''}
+      <div class="result-item total"><div class="result-label">實領</div><div class="result-value">${fmt(c.netPay)}</div></div>
+    </div>
+    <div style="margin-top:1.5rem; padding-top:1.25rem; border-top:1px dashed var(--line); font-size:0.85rem; color:var(--ink-faint);">
+      <strong style="color:var(--ink-soft);">雇主負擔</strong>　勞保 ${fmt(c.laborFeeEmp)} ｜ 健保 ${fmt(c.nhiFeeEmp)} ｜ 勞退提繳 ${fmt(c.pensionFeeEmp)} ｜ 合計 ${fmt(c.laborFeeEmp + c.nhiFeeEmp + c.pensionFeeEmp)}
+    </div>
+  `;
+}
+
+function renderPayslip(c) {
+  const monthLabel = c.month ? c.month.replace('-', ' 年 ') + ' 月' : '';
+  const issueDate = new Date().toLocaleDateString('zh-TW');
+  const emp = employees.find(e => e.empId === c.empId) || { empId: c.empId, name: c.empName };
+  document.getElementById('payslip-area').innerHTML = `
+    <div class="payslip">
+      <div class="payslip-header">
+        <div><div class="payslip-title">薪資明細表<em>Payslip</em></div></div>
+        <div class="payslip-meta"><strong>${monthLabel}</strong>發放日期 ${issueDate}<br>單號 PS-${c.empId}-${(c.month||'').replace('-','')}</div>
+      </div>
+      <div class="payslip-emp">
+        <div class="payslip-emp-item"><div class="label">員工編號</div><div class="value">${escapeHtml(c.empId)}</div></div>
+        <div class="payslip-emp-item"><div class="label">姓名</div><div class="value">${escapeHtml(c.empName)}</div></div>
+        <div class="payslip-emp-item"><div class="label">部門</div><div class="value">${escapeHtml(emp.dept||'—')}</div></div>
+        <div class="payslip-emp-item"><div class="label">職稱</div><div class="value">${escapeHtml(emp.title||'—')}</div></div>
+      </div>
+      <div class="payslip-section">
+        <div class="payslip-section-title">應發項目 — Earnings</div>
+        <div class="payslip-row"><span class="lbl">本薪</span><span class="amt">${fmt(c.baseSalary)}</span></div>
+        ${c.allowance>0?`<div class="payslip-row"><span class="lbl">固定津貼</span><span class="amt">${fmt(c.allowance)}</span></div>`:''}
+        ${c.otPay>0?`<div class="payslip-row"><span class="lbl">加班費</span><span class="amt">${fmt(c.otPay)}</span></div>`:''}
+        ${c.bonus>0?`<div class="payslip-row"><span class="lbl">績效獎金</span><span class="amt">${fmt(c.bonus)}</span></div>`:''}
+        ${c.leave>0?`<div class="payslip-row"><span class="lbl">請假扣款</span><span class="amt">−${fmt(c.leave)}</span></div>`:''}
+        <div class="payslip-row subtotal"><span>應發合計</span><span class="amt">${fmt(c.grossPay)}</span></div>
+      </div>
+      <div class="payslip-section">
+        <div class="payslip-section-title">代扣項目 — Deductions</div>
+        <div class="payslip-row"><span class="lbl">勞保費 (投保 ${fmt(c.laborGrade)})</span><span class="amt">−${fmt(c.laborFee)}</span></div>
+        <div class="payslip-row"><span class="lbl">健保費 (投保 ${fmt(c.nhiGrade)}${c.deps>0?'，眷屬 '+c.deps+' 人':''})</span><span class="amt">−${fmt(c.nhiFee)}</span></div>
+        <div class="payslip-row"><span class="lbl">所得稅扣繳</span><span class="amt">−${fmt(c.tax)}</span></div>
+        ${c.selfContrib>0?`<div class="payslip-row"><span class="lbl">勞退自提 ${c.selfRate}%</span><span class="amt">−${fmt(c.selfContrib)}</span></div>`:''}
+        <div class="payslip-row subtotal"><span>代扣合計</span><span class="amt">−${fmt(c.laborFee + c.nhiFee + c.tax + (c.selfContrib||0))}</span></div>
+      </div>
+      <div class="payslip-total"><div class="lbl">實際給付 — Net Pay</div><div class="amt">NT$ ${fmt(c.netPay)}</div></div>
+      <div class="payslip-footer"><span>費率版本　${escapeHtml(c.rateVersion || '')}</span><span>系統自動產生</span></div>
+    </div>
+  `;
+}
+
+/* ===================================================================
+ * HISTORY (admin/hr)
+ * =================================================================== */
+function refreshHistEmpSelect() {
+  const sel = document.getElementById('hist-emp');
+  if (!sel) return;
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">全部員工</option>' +
+    employees.map(e => `<option value="${escapeHtml(e.empId)}">${escapeHtml(e.empId)} · ${escapeHtml(e.name)}</option>`).join('');
+  sel.value = cur;
+}
+
+document.getElementById('hist-search').addEventListener('click', doHistorySearch);
+
+async function doHistorySearch() {
+  const empId = document.getElementById('hist-emp').value;
+  const from = document.getElementById('hist-from').value;
+  const to = document.getElementById('hist-to').value;
+  const filters = [];
+  if (empId) filters.push(`empId = "${empId}"`);
+  if (from) filters.push(`month >= "${from}"`);
+  if (to) filters.push(`month <= "${to}"`);
+  try {
+    const opts = { sort: '-month' };
+    if (filters.length > 0) opts.filter = filters.join(' && ');
+    const records = await pb.collection('payroll_records').getFullList(opts);
+    renderHistory(records);
+  } catch (e) {
+    console.error('history search', e);
+  }
+}
+
+function renderHistory(records) {
+  const tbody = document.getElementById('hist-tbody');
+  const summary = document.getElementById('hist-summary');
+  if (!records || records.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="9" class="empty-state">查無記錄</td></tr>';
+    summary.textContent = '';
+    return;
+  }
+  const totals = records.reduce((a, r) => {
+    a.gross += r.grossPay; a.net += r.netPay; a.self += (r.selfContrib||0); return a;
+  }, {gross:0, net:0, self:0});
+  summary.innerHTML = `共 <strong>${records.length}</strong> 筆 ｜ 應發合計 <strong>${fmt(totals.gross)}</strong> ｜ 實領合計 <strong>${fmt(totals.net)}</strong> ｜ 自提合計 <strong>${fmt(totals.self)}</strong>`;
+  tbody.innerHTML = records.map(r => `
+    <tr>
+      <td class="cell-id">${r.month}</td>
+      <td><span class="cell-id">${escapeHtml(r.empId)}</span> · ${escapeHtml(r.empName||'')}</td>
+      <td class="cell-num">${fmt(r.grossPay)}</td>
+      <td class="cell-num">${fmt(r.laborFee)}</td>
+      <td class="cell-num">${fmt(r.nhiFee)}</td>
+      <td class="cell-num">${fmt(r.tax)}</td>
+      <td class="cell-num">${fmt(r.selfContrib||0)}</td>
+      <td class="cell-num" style="font-weight:600;color:var(--gold);">${fmt(r.netPay)}</td>
+      <td>
+        <button class="btn-danger btn" onclick='loadHistRecord(${JSON.stringify(JSON.stringify(r))})'>薪資單</button>
+        ${currentUser.role === 'admin' ? `<button class="btn-danger btn" onclick="delHistRecord('${r.id}')">刪除</button>` : ''}
+      </td>
+    </tr>
+  `).join('');
+}
+
+window.loadHistRecord = function(jsonStr) {
+  const r = JSON.parse(jsonStr);
+  lastCalc = r;
+  renderPayslip(r);
+  switchTab('payslip');
+};
+
+window.delHistRecord = async function(id) {
+  if (!confirm('確定刪除此筆？')) return;
+  try {
+    await pb.collection('payroll_records').delete(id);
+    doHistorySearch();
+  } catch (e) { alert('刪除失敗：' + e.message); }
+};
+
+document.getElementById('hist-export').addEventListener('click', async () => {
+  const empId = document.getElementById('hist-emp').value;
+  const from = document.getElementById('hist-from').value;
+  const to = document.getElementById('hist-to').value;
+  const filters = [];
+  if (empId) filters.push(`empId = "${empId}"`);
+  if (from) filters.push(`month >= "${from}"`);
+  if (to) filters.push(`month <= "${to}"`);
+  const opts = { sort: '-month' };
+  if (filters.length > 0) opts.filter = filters.join(' && ');
+  const records = await pb.collection('payroll_records').getFullList(opts);
+  if (records.length === 0) { alert('無資料'); return; }
+  const headers = ['月份','員工編號','姓名','本薪','津貼','加班費','獎金','請假','應發','勞保','健保','所得稅','勞退自提','實領','費率版本'];
+  const rows = records.map(r => [r.month, r.empId, r.empName||'', r.baseSalary, r.allowance, r.otPay, r.bonus, r.leave, r.grossPay, r.laborFee, r.nhiFee, r.tax, r.selfContrib||0, r.netPay, r.rateVersion||'']);
+  const csv = '\ufeff' + [headers, ...rows].map(row => row.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `payroll_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+});
+
+/* ===================================================================
+ * USER MANAGEMENT (admin)
+ * =================================================================== */
+async function renderUsers() {
+  try {
+    const list = await pb.collection('users').getFullList({ sort: '-created' });
+    const tbody = document.getElementById('user-tbody');
+    if (list.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="6" class="empty-state">無</td></tr>';
+      return;
+    }
+    tbody.innerHTML = list.map(u => {
+      const empName = u.empId ? (employees.find(e => e.empId === u.empId) || {}).name || '' : '';
+      const roleLabel = u.role === 'admin' ? '管理者' : u.role === 'hr' ? 'HR/會計' : u.role === 'employee' ? '員工' : '—';
+      return `
+        <tr>
+          <td class="cell-id">${escapeHtml(u.email)}</td>
+          <td>${escapeHtml(u.displayName || '—')}</td>
+          <td><span class="role-tag ${u.role}" style="padding:0.15rem 0.5rem; font-size:0.65rem;">${roleLabel}</span></td>
+          <td>${u.empId ? `${escapeHtml(u.empId)}${empName?' · '+escapeHtml(empName):''}` : '—'}</td>
+          <td class="cell-id">${u.created ? u.created.slice(0,10) : '—'}</td>
+          <td>
+            ${u.id !== currentUser.id ? `<button class="btn-danger btn" onclick="delUser('${u.id}')">刪除</button>` : '<span style="color:var(--ink-faint);font-size:0.8rem;">（本人）</span>'}
+          </td>
+        </tr>
+      `;
+    }).join('');
+  } catch (e) { console.error(e); }
+}
+
+function refreshUserEmpSelect() {
+  const sel = document.getElementById('user-emp-bind');
+  if (!sel) return;
+  sel.innerHTML = '<option value="">— 不綁定 —</option>' +
+    employees.map(e => `<option value="${escapeHtml(e.empId)}">${escapeHtml(e.empId)} · ${escapeHtml(e.name)}</option>`).join('');
+}
+
+document.getElementById('user-save').addEventListener('click', async () => {
+  const email = document.getElementById('user-email').value.trim();
+  const display = document.getElementById('user-display').value.trim();
+  const role = document.getElementById('user-role').value;
+  const empId = document.getElementById('user-emp-bind').value;
+  const password = document.getElementById('user-password').value;
+  if (!email || !password) { alert('請填寫 Email 與密碼'); return; }
+  if (password.length < 8) { alert('密碼至少 8 字元'); return; }
+  if (role === 'employee' && !empId) {
+    if (!confirm('員工角色未綁定員工，將無法查看薪資。確定繼續？')) return;
+  }
+  const payload = {
+    email,
+    password: String(password),
+    passwordConfirm: String(password),
+    role,
+    empId: empId || '',
+    displayName: display,
+    emailVisibility: true
+    // 注意：verified 欄位由 PocketBase 後端管理，前端不能直接設定
+  };
+  console.log('建立使用者送出資料：', payload);
+  try {
+    const created = await pb.collection('users').create(payload);
+    console.log('建立成功：', created);
+    document.getElementById('user-form').reset();
+    renderUsers();
+    alert('使用者已建立');
+  } catch (e) {
+    console.error('建立失敗詳情：', e);
+    console.error('伺服器回應：', e.response);
+    let msg = e.message || '未知錯誤';
+    if (e.response && e.response.data) {
+      const fields = Object.entries(e.response.data).map(([k, v]) => `${k}: ${v.message || JSON.stringify(v)}`);
+      msg = fields.join('\n');
+    } else if (e.data && e.data.data) {
+      const fields = Object.entries(e.data.data).map(([k, v]) => `${k}: ${v.message || JSON.stringify(v)}`);
+      msg = fields.join('\n');
+    }
+    alert('建立失敗：\n' + msg);
+  }
+});
+
+document.getElementById('user-clear').addEventListener('click', () => {
+  document.getElementById('user-form').reset();
+});
+
+window.delUser = async function(id) {
+  if (!confirm('確定刪除此使用者？')) return;
+  try {
+    await pb.collection('users').delete(id);
+    renderUsers();
+  } catch (e) { alert('刪除失敗：' + e.message); }
+};
+
+/* ===================================================================
+ * EMPLOYEE VIEW (my-payroll, my-history)
+ * =================================================================== */
+async function renderMyPayroll() {
+  const area = document.getElementById('my-latest-area');
+  if (!currentUser.empId) {
+    area.innerHTML = '<div class="card"><div class="empty-state">您的帳號尚未綁定員工資料，請聯繫管理者。</div></div>';
+    return;
+  }
+  try {
+    const records = await pb.collection('payroll_records').getFullList({
+      filter: `empId = "${currentUser.empId}"`,
+      sort: '-month'
+    });
+    if (records.length === 0) {
+      area.innerHTML = '<div class="card"><div class="empty-state">尚無您的薪資記錄</div></div>';
+      return;
+    }
+    area.innerHTML = '<div id="payslip-area"></div><div class="btn-row" style="justify-content:center; margin-top:1rem;"><button class="btn no-print" onclick="window.print()">列印 / 存 PDF</button></div>';
+    renderPayslip(records[0]);
+  } catch (e) {
+    area.innerHTML = `<div class="notice error"><strong>讀取失敗</strong>　${escapeHtml(e.message)}</div>`;
+  }
+}
+
+async function renderMyHistory() {
+  const tbody = document.getElementById('my-hist-tbody');
+  const summary = document.getElementById('my-hist-summary');
+  if (!currentUser.empId) {
+    tbody.innerHTML = '<tr><td colspan="8" class="empty-state">尚未綁定員工資料</td></tr>';
+    summary.textContent = '';
+    return;
+  }
+  try {
+    const records = await pb.collection('payroll_records').getFullList({
+      filter: `empId = "${currentUser.empId}"`,
+      sort: '-month'
+    });
+    if (records.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="8" class="empty-state">尚無記錄</td></tr>';
+      summary.textContent = '';
+      return;
+    }
+    const totals = records.reduce((a, r) => {
+      a.gross += r.grossPay; a.net += r.netPay; a.self += (r.selfContrib||0); return a;
+    }, {gross:0, net:0, self:0});
+    summary.innerHTML = `共 <strong>${records.length}</strong> 期 ｜ 應發累計 <strong>${fmt(totals.gross)}</strong> ｜ 實領累計 <strong>${fmt(totals.net)}</strong> ｜ 自提累計 <strong>${fmt(totals.self)}</strong>`;
+    tbody.innerHTML = records.map(r => `
+      <tr>
+        <td class="cell-id">${r.month}</td>
+        <td class="cell-num">${fmt(r.grossPay)}</td>
+        <td class="cell-num">${fmt(r.laborFee)}</td>
+        <td class="cell-num">${fmt(r.nhiFee)}</td>
+        <td class="cell-num">${fmt(r.tax)}</td>
+        <td class="cell-num">${fmt(r.selfContrib||0)}</td>
+        <td class="cell-num" style="font-weight:600;color:var(--gold);">${fmt(r.netPay)}</td>
+        <td><button class="btn-danger btn" onclick='viewMyRecord(${JSON.stringify(JSON.stringify(r))})'>查看</button></td>
+      </tr>
+    `).join('');
+  } catch (e) { console.error(e); }
+}
+
+window.viewMyRecord = function(jsonStr) {
+  const r = JSON.parse(jsonStr);
+  switchTab('my-payroll');
+  document.getElementById('my-latest-area').innerHTML = '<div id="payslip-area"></div><div class="btn-row" style="justify-content:center; margin-top:1rem;"><button class="btn no-print" onclick="window.print()">列印 / 存 PDF</button></div>';
+  renderPayslip(r);
+};
+
+/* ===================================================================
+ * PROFILE
+ * =================================================================== */
+function updateProfilePanel() {
+  if (!currentUser) return;
+  document.getElementById('profile-email').textContent = currentUser.email;
+  document.getElementById('profile-display').textContent = currentUser.displayName || '—';
+  document.getElementById('profile-role').textContent = currentUser.role === 'admin' ? '管理者' : currentUser.role === 'hr' ? 'HR/會計' : '員工';
+  const empEl = document.getElementById('profile-emp');
+  if (currentUser.empId) {
+    const e = employees.find(x => x.empId === currentUser.empId);
+    empEl.textContent = e ? `${currentUser.empId} · ${e.name}` : currentUser.empId;
+    empEl.classList.remove('muted');
+  } else {
+    empEl.textContent = '未綁定';
+    empEl.classList.add('muted');
+  }
+}
+
+document.getElementById('pwd-save').addEventListener('click', async () => {
+  const oldP = document.getElementById('pwd-old').value;
+  const newP = document.getElementById('pwd-new').value;
+  const newP2 = document.getElementById('pwd-new2').value;
+  if (newP.length < 8) { alert('新密碼至少 8 字元'); return; }
+  if (newP !== newP2) { alert('兩次新密碼不一致'); return; }
+  try {
+    await pb.collection('users').update(currentUser.id, {
+      oldPassword: oldP, password: newP, passwordConfirm: newP
+    });
+    alert('密碼已變更，請重新登入');
+    pb.authStore.clear();
+    location.reload();
+  } catch (e) {
+    let msg = e.message;
+    if (e.data && e.data.data) msg = Object.values(e.data.data).map(x => x.message).join('；');
+    alert('變更失敗：' + msg);
+  }
+});
+
+/* ===================================================================
+ * INIT
+ * =================================================================== */
+(async function init() {
+  const isHttpServed = location.protocol === 'http:' || location.protocol === 'https:';
+  // 條件：未存 URL 且非 HTTP 載入 → 顯示 setup
+  if (!getStoredUrl() && !isHttpServed) {
+    showSetupForm();
+    return;
+  }
+  if (!initPB()) {
+    showSetupForm();
+    return;
+  }
+  showLoginForm();
+  // 嘗試恢復 session
+  if (pb.authStore.isValid) {
+    try {
+      const user = await pb.collection('users').authRefresh();
+      currentUser = user.record;
+      if (currentUser.role) {
+        await onLoginSuccess();
+      } else {
+        pb.authStore.clear();
+      }
+    } catch (e) {
+      console.warn('Session restore failed', e);
+      pb.authStore.clear();
+    }
+  }
+})();
+
+</script>
+</body>
+</html>
